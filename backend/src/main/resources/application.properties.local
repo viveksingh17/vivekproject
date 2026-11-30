@@ -1,6 +1,0 @@
-PAYMENT_PROVIDER=razorpay
-RAZORPAY_KEY_ID=rzp_test_U4WuiKc9tIpIy4
-RAZORPAY_KEY_SECRET=NzRsNAAfnc7b2IRpfxav8MIY
-SMTP_ENABLED=true
-SMTP_USER=viveksingh17995@gmail.com
-SMTP_PASSWORD=rthgoqjooirdalij

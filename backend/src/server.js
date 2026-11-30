@@ -6,19 +6,31 @@ import bcrypt from 'bcryptjs';
 import Razorpay from 'razorpay';
 import { config } from './config.js';
 import { emailEnabled, sendPasswordResetEmail } from './email.js';
-import { logAudit, pool, initializeDatabase } from './db.js';
+import { logAudit, pool, ensureDatabaseInitialized } from './db.js';
 import { createToken, requireAuth, requireAdmin } from './auth.js';
 import { normalizeIndianPhone, validateFullName } from './phone.js';
 import { sendOtpSms } from './sms.js';
 
 const app = express();
 app.use(cors({
-  origin: config.frontendUrl,
+  origin(origin, callback) {
+    if (!origin || config.corsOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error('Origin is not allowed by CORS.'));
+  },
   methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   optionsSuccessStatus: 204
 }));
 app.use(express.json());
+app.use(async (_req, res, next) => {
+  try {
+    await ensureDatabaseInitialized();
+    next();
+  } catch (error) {
+    console.error('[db] Initialization failed:', error.message);
+    res.status(503).json({ message: 'Database is temporarily unavailable.' });
+  }
+});
 app.use((req, res, next) => {
   const startedAt = Date.now();
   res.on('finish', () => console.log(`[http] ${req.method} ${req.originalUrl} ${res.statusCode} ${Date.now() - startedAt}ms`));
@@ -27,7 +39,14 @@ app.use((req, res, next) => {
 
 const publicUser = ({ id, email, full_name, phone, phone_verified, city, state, role, created_at }) => ({ id, email, fullName: full_name, phone, phoneVerified: phone_verified, city, state, role, createdAt: created_at });
 
-app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'devkripa-api' }));
+app.get('/api/health', async (_req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ status: 'ok', service: 'shivdhaam-api', database: 'ok' });
+  } catch {
+    res.status(503).json({ status: 'degraded', service: 'shivdhaam-api', database: 'unavailable' });
+  }
+});
 
 function optionalAuth(req) {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
@@ -166,12 +185,13 @@ app.post('/api/auth/forgot-password', async (req, res) => {
   try {
     const result = await pool.query('SELECT id, email FROM users WHERE email = $1', [req.body.email?.trim().toLowerCase()]);
     if (!result.rowCount) return res.json({ message: 'If the account exists, a reset link has been prepared.' });
+    if (config.isProduction && !emailEnabled) return res.json({ message: 'If the account exists, a reset link has been prepared.' });
     const rawToken = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
     await pool.query('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1,$2,NOW() + ($3 || \' minutes\')::interval)', [result.rows[0].id, tokenHash, config.resetMinutes]);
     await sendPasswordResetEmail({ recipient: result.rows[0].email, token: rawToken });
     void logAudit({ req, userId: result.rows[0].id, event: 'password_reset.requested', metadata: { email: result.rows[0].email, emailSent: emailEnabled } });
-    res.json({ message: 'If the account exists, a password reset link has been sent.', ...(emailEnabled ? {} : { resetToken: rawToken }) });
+    res.json({ message: 'If the account exists, a password reset link has been sent.', ...(!config.isProduction && !emailEnabled ? { resetToken: rawToken } : {}) });
   } catch (error) {
     void logAudit({ req, event: 'password_reset.requested', status: 'failed', metadata: { reason: error.code || 'email_failed' } });
     console.error('Password reset email failed:', error);
@@ -270,13 +290,13 @@ app.post('/api/payments/order', requireAuth, async (req, res) => {
     void logAudit({ req, userId: req.auth.sub, event: 'payment.order_created', metadata: { paymentId: payment.rows[0].id, provider: 'razorpay', amountPaise: order.amount } });
     return res.json({ provider: 'razorpay', keyId: config.razorpayKeyId, order, payment: payment.rows[0] });
   }
-  const order = { id: `mock_${Date.now()}`, amount: amount * 100, currency: 'INR' };
+  const order = { id: `demo_mock_${Date.now()}`, amount: amount * 100, currency: 'INR' };
   const payment = await pool.query(
     'INSERT INTO payments (user_id, amount_paise, currency, provider, provider_order_id) VALUES ($1,$2,$3,$4,$5) RETURNING *',
     [req.auth.sub, order.amount, order.currency, 'mock', order.id]
   );
   void logAudit({ req, userId: req.auth.sub, event: 'payment.order_created', metadata: { paymentId: payment.rows[0].id, provider: 'mock', amountPaise: order.amount } });
-  res.json({ provider: 'mock', order, payment: payment.rows[0] });
+  res.json({ provider: 'mock', demo: true, order, payment: payment.rows[0], message: 'Demo payment only. No real donation was collected.' });
 });
 
 app.post('/api/payments/guest-order', async (req, res) => {
@@ -421,11 +441,15 @@ app.post('/api/payments/verify', requireAuth, async (req, res) => {
   res.json({ payment: updated.rows[0] });
 });
 
-initializeDatabase().then(() => app.listen(config.port, () => console.log(`DevKripa API listening on ${config.port}`))).catch((error) => {
-  console.error('Database initialization failed. Check that PostgreSQL is running and DATABASE_URL points to an existing database.');
-  console.error(error);
-  process.exit(1);
-});
+export { app };
+
+if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
+  ensureDatabaseInitialized().then(() => app.listen(config.port, () => console.log(`Shiv Dhaam API listening on ${config.port}`))).catch((error) => {
+    console.error('Database initialization failed. Check that PostgreSQL is running and DATABASE_URL points to an existing database.');
+    console.error(error);
+    process.exit(1);
+  });
+}
 
 process.on('unhandledRejection', (error) => console.error('[process] Unhandled promise rejection:', error));
 process.on('uncaughtException', (error) => console.error('[process] Uncaught exception:', error));

@@ -16,30 +16,36 @@ function loadProperties(filePath) {
 
 const fileValues = loadProperties(path.join(process.cwd(), 'src/main/resources/application.properties'));
 const localValues = loadProperties(path.join(process.cwd(), 'src/main/resources/application.properties.local'));
-const value = (key, fallback = '') => process.env[key] ?? localValues[key] ?? fileValues[key] ?? fallback;
+const value = (key) => process.env[key] ?? localValues[key] ?? fileValues[key] ?? '';
+const environment = value('NODE_ENV').toLowerCase();
 
 export const config = {
-  port: Number(value('PORT', '4000')),
+  environment,
+  isProduction: environment === 'production',
+  port: Number(value('PORT')),
   databaseUrl: value('DATABASE_URL'),
-  jwtSecret: value('JWT_SECRET', 'local-development-secret'),
-  jwtExpiresIn: value('JWT_EXPIRES_IN', '7d'),
-  resetMinutes: Number(value('PASSWORD_RESET_MINUTES', '30')),
-  frontendUrl: value('FRONTEND_URL', 'http://localhost:5173'),
-  smtpEnabled: value('SMTP_ENABLED', 'false').toLowerCase() === 'true',
+  databasePoolMax: Number(value('PG_POOL_MAX')),
+  databaseSsl: value('PGSSL').toLowerCase() === 'true',
+  jwtSecret: value('JWT_SECRET'),
+  jwtExpiresIn: value('JWT_EXPIRES_IN'),
+  resetMinutes: Number(value('PASSWORD_RESET_MINUTES')),
+  frontendUrl: value('FRONTEND_URL'),
+  corsOrigins: value('CORS_ORIGINS').split(',').map((origin) => origin.trim()).filter(Boolean),
+  smtpEnabled: value('SMTP_ENABLED').toLowerCase() === 'true',
   smtpHost: value('SMTP_HOST'),
-  smtpPort: Number(value('SMTP_PORT', '587')),
-  smtpSecure: value('SMTP_SECURE', 'false').toLowerCase() === 'true',
+  smtpPort: Number(value('SMTP_PORT')),
+  smtpSecure: value('SMTP_SECURE').toLowerCase() === 'true',
   smtpUser: value('SMTP_USER'),
   smtpPassword: value('SMTP_PASSWORD'),
-  smtpFrom: value('SMTP_FROM', 'DevKripa <no-reply@devkripa.org>'),
-  smsProvider: value('SMS_PROVIDER', 'none').toLowerCase(),
-  devOtpEnabled: value('DEV_OTP_ENABLED', 'false').toLowerCase() === 'true',
+  smtpFrom: value('SMTP_FROM'),
+  smsProvider: value('SMS_PROVIDER').toLowerCase(),
+  devOtpEnabled: environment !== 'production' && value('DEV_OTP_ENABLED').toLowerCase() === 'true',
   twilioAccountSid: value('TWILIO_ACCOUNT_SID'),
   twilioAuthToken: value('TWILIO_AUTH_TOKEN'),
   twilioFrom: value('TWILIO_FROM'),
-  paymentProvider: value('PAYMENT_PROVIDER', 'mock'),
+  paymentProvider: value('PAYMENT_PROVIDER'),
   razorpayKeyId: value('RAZORPAY_KEY_ID'),
   razorpayKeySecret: value('RAZORPAY_KEY_SECRET'),
-  adminEmail: value('ADMIN_EMAIL', 'admin@devkripa.org'),
-  adminPassword: value('ADMIN_PASSWORD', 'ChangeMe123!')
+  adminEmail: value('ADMIN_EMAIL'),
+  adminPassword: value('ADMIN_PASSWORD')
 };

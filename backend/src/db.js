@@ -3,10 +3,21 @@ import bcrypt from 'bcryptjs';
 import { config } from './config.js';
 
 const { Pool } = pg;
-export const pool = new Pool({ connectionString: config.databaseUrl });
+export const pool = new Pool({
+  connectionString: config.databaseUrl,
+  max: config.databasePoolMax,
+  idleTimeoutMillis: 10_000,
+  connectionTimeoutMillis: 10_000,
+  ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined
+});
 
 export async function initializeDatabase() {
-  await pool.query(`
+  if (!config.databaseUrl) throw new Error('DATABASE_URL is required.');
+  const client = await pool.connect();
+  try {
+    await client.query('SELECT pg_advisory_lock($1)', [741_2026]);
+    await client.query('BEGIN');
+    await client.query(`
     CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY,
       email VARCHAR(255) UNIQUE NOT NULL,
@@ -75,16 +86,33 @@ export async function initializeDatabase() {
     CREATE INDEX IF NOT EXISTS audit_logs_user_id_idx ON audit_logs(user_id);
     CREATE INDEX IF NOT EXISTS audit_logs_event_idx ON audit_logs(event);
     CREATE INDEX IF NOT EXISTS audit_logs_created_at_idx ON audit_logs(created_at DESC);
-  `);
+    `);
 
-  const existing = await pool.query('SELECT id FROM users WHERE email = $1', [config.adminEmail.toLowerCase()]);
-  if (!existing.rowCount) {
-    const hash = await bcrypt.hash(config.adminPassword, 12);
-    await pool.query(
-      'INSERT INTO users (email, password_hash, full_name, role) VALUES ($1, $2, $3, $4)',
-      [config.adminEmail.toLowerCase(), hash, 'DevKripa Administrator', 'admin']
-    );
+    const existing = await client.query('SELECT id FROM users WHERE email = $1', [config.adminEmail.toLowerCase()]);
+    if (!existing.rowCount) {
+      const hash = await bcrypt.hash(config.adminPassword, 12);
+      await client.query(
+        'INSERT INTO users (email, password_hash, full_name, role) VALUES ($1, $2, $3, $4)',
+        [config.adminEmail.toLowerCase(), hash, 'DevKripa Administrator', 'admin']
+      );
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    await client.query('SELECT pg_advisory_unlock($1)', [741_2026]).catch(() => {});
+    client.release();
   }
+}
+
+let initializationPromise;
+export function ensureDatabaseInitialized() {
+  initializationPromise ||= initializeDatabase().catch((error) => {
+    initializationPromise = undefined;
+    throw error;
+  });
+  return initializationPromise;
 }
 
 export async function logAudit({ req, userId = null, event, status = 'success', metadata = {} }) {

@@ -1,9 +1,13 @@
+NODE_ENV=development
 PORT=4000
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/devkripa
-JWT_SECRET=replace-with-a-long-random-secret
+PG_POOL_MAX=5
+PGSSL=false
+JWT_SECRET=2615f1786ec4ac957aeb397aca82f15993d5f6c1eafaea17d3553d9ac1a6d48adff805c3f642de960f96edbfae63c22c67657159c1bfe2cd5347d4d86497c5d4
 JWT_EXPIRES_IN=7d
 PASSWORD_RESET_MINUTES=30
 FRONTEND_URL=http://localhost:5173
+CORS_ORIGINS=http://localhost:5173
 SMTP_ENABLED=false
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587

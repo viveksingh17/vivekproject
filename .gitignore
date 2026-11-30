@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+backend/src/main/resources/application.properties
+backend/src/main/resources/application.properties.local
+*.log
