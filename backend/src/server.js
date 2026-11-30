@@ -39,14 +39,16 @@ app.use((req, res, next) => {
 
 const publicUser = ({ id, email, full_name, phone, phone_verified, city, state, role, created_at }) => ({ id, email, fullName: full_name, phone, phoneVerified: phone_verified, city, state, role, createdAt: created_at });
 
-app.get('/api/health', async (_req, res) => {
+const healthHandler = async (_req, res) => {
   try {
     await pool.query('SELECT 1');
     res.json({ status: 'ok', service: 'shivdhaam-api', database: 'ok' });
   } catch {
     res.status(503).json({ status: 'degraded', service: 'shivdhaam-api', database: 'unavailable' });
   }
-});
+};
+
+app.get(['/api/health', '/health'], healthHandler);
 
 function optionalAuth(req) {
   const token = req.headers.authorization?.replace(/^Bearer\s+/i, '');
@@ -441,7 +443,7 @@ app.post('/api/payments/verify', requireAuth, async (req, res) => {
   res.json({ payment: updated.rows[0] });
 });
 
-export { app };
+export default app;
 
 if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
   ensureDatabaseInitialized().then(() => app.listen(config.port, () => console.log(`Shiv Dhaam API listening on ${config.port}`))).catch((error) => {

@@ -4,7 +4,7 @@ import { ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Heart, Loc
 import './styles.css';
 import './admin.css';
 
-const API = (import.meta.env.VITE_API_URL || 'http://localhost:4000/api').replace(/\/$/, '');
+const API = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? 'https://vivekproject-kohl.vercel.app/api' : 'http://localhost:4000/api')).replace(/\/$/, '');
 const campaigns = [
   { title: 'Restore sacred temples', text: 'Bring worship, music, and community back to the ancient ghats and living places of prayer.', image: 'https://images.unsplash.com/photo-1753001662072-8ad5f40f34fc?auto=format&fit=crop&w=900&q=85', tag: 'Temple Seva' },
   { title: 'Nourish a sadhu', text: 'Offer wholesome meals and dignified care to the saints who preserve dharma.', image: 'https://images.unsplash.com/photo-1762838037424-2c1f185f79b6?auto=format&fit=crop&w=900&q=85', tag: 'Sadhu Seva' },

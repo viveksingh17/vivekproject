@@ -16,8 +16,8 @@ PG_POOL_MAX=5
 JWT_SECRET=<long random secret>
 JWT_EXPIRES_IN=7d
 PASSWORD_RESET_MINUTES=30
-FRONTEND_URL=https://shivdhaam.stackdecoded.in
-CORS_ORIGINS=https://shivdhaam.stackdecoded.in
+FRONTEND_URL=https://shivdhaam-frontend.vercel.app
+CORS_ORIGINS=https://shivdhaam-frontend.vercel.app
 SMTP_ENABLED=true
 SMTP_HOST=<SMTP host>
 SMTP_PORT=587
@@ -41,7 +41,7 @@ ADMIN_PASSWORD=<strong one-time admin password>
 The health endpoint is:
 
 ```text
-https://shivdhaam-api.stackdecoded.in/api/health
+https://vivekproject-kohl.vercel.app/api/health
 ```
 
 ## 2. Database initialization and migrations
@@ -71,7 +71,7 @@ Framework preset: Vite
 Build command: npm run build
 Output directory: dist
 Install command: npm ci
-VITE_API_URL=https://shivdhaam-api.stackdecoded.in/api
+VITE_API_URL=https://vivekproject-kohl.vercel.app/api
 ```
 
 `frontend/vercel.json` provides the SPA fallback so direct navigation and browser refreshes resolve to `index.html`.
